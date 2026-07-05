@@ -1,0 +1,37 @@
+{
+  "": {
+    "dependencies": "/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/spinach.d",
+    "object": "/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/spinach.o",
+    "swift-dependencies": "/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/primary.swiftdeps"
+  },
+  "/Users/csoteras/Documents/Develop/test/spinach/Sources/spinach/ContentView.swift": {
+    "object": "/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/ContentView.swift.o",
+    "swiftmodule": "/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/ContentView~partial.swiftmodule",
+    "swift-dependencies": "/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/ContentView.swiftdeps",
+    "diagnostics": "/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/ContentView.dia"
+  },
+  "/Users/csoteras/Documents/Develop/test/spinach/Sources/spinach/HistoryStore.swift": {
+    "object": "/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/HistoryStore.swift.o",
+    "swiftmodule": "/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/HistoryStore~partial.swiftmodule",
+    "swift-dependencies": "/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/HistoryStore.swiftdeps",
+    "diagnostics": "/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/HistoryStore.dia"
+  },
+  "/Users/csoteras/Documents/Develop/test/spinach/Sources/spinach/OllamaClient.swift": {
+    "object": "/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/OllamaClient.swift.o",
+    "swiftmodule": "/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/OllamaClient~partial.swiftmodule",
+    "swift-dependencies": "/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/OllamaClient.swiftdeps",
+    "diagnostics": "/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/OllamaClient.dia"
+  },
+  "/Users/csoteras/Documents/Develop/test/spinach/Sources/spinach/SpinachApp.swift": {
+    "object": "/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/SpinachApp.swift.o",
+    "swiftmodule": "/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/SpinachApp~partial.swiftmodule",
+    "swift-dependencies": "/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/SpinachApp.swiftdeps",
+    "diagnostics": "/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/SpinachApp.dia"
+  },
+  "/Users/csoteras/Documents/Develop/test/spinach/Sources/spinach/Templates.swift": {
+    "object": "/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/Templates.swift.o",
+    "swiftmodule": "/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/Templates~partial.swiftmodule",
+    "swift-dependencies": "/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/Templates.swiftdeps",
+    "diagnostics": "/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/Templates.dia"
+  }
+}

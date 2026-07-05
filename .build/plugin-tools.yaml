@@ -1,0 +1,66 @@
+client:
+  name: basic
+  file-system: device-agnostic
+tools: {}
+targets:
+  "PackageStructure": ["<PackageStructure>"]
+  "main": ["<spinach-arm64-apple-macosx-release.exe>","<spinach-arm64-apple-macosx-release.module>"]
+  "spinach-arm64-apple-macosx-release.exe": ["<spinach-arm64-apple-macosx-release.exe>"]
+  "spinach-arm64-apple-macosx-release.module": ["<spinach-arm64-apple-macosx-release.module>"]
+  "test": ["<spinach-arm64-apple-macosx-release.exe>","<spinach-arm64-apple-macosx-release.module>"]
+default: "main"
+nodes:
+  "/Users/csoteras/Documents/Develop/test/spinach/Sources/spinach/":
+    is-directory-structure: true
+    content-exclusion-patterns: [".git",".build"]
+commands:
+  "/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/sources":
+    tool: write-auxiliary-file
+    inputs: ["<sources-file-list>","/Users/csoteras/Documents/Develop/test/spinach/Sources/spinach/ContentView.swift","/Users/csoteras/Documents/Develop/test/spinach/Sources/spinach/HistoryStore.swift","/Users/csoteras/Documents/Develop/test/spinach/Sources/spinach/OllamaClient.swift","/Users/csoteras/Documents/Develop/test/spinach/Sources/spinach/SpinachApp.swift","/Users/csoteras/Documents/Develop/test/spinach/Sources/spinach/Templates.swift"]
+    outputs: ["/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/sources"]
+    description: "Write auxiliary file /Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/sources"
+
+  "/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.product/Objects.LinkFileList":
+    tool: write-auxiliary-file
+    inputs: ["<link-file-list>","/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/ContentView.swift.o","/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/HistoryStore.swift.o","/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/OllamaClient.swift.o","/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/SpinachApp.swift.o","/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/Templates.swift.o"]
+    outputs: ["/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.product/Objects.LinkFileList"]
+    description: "Write auxiliary file /Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.product/Objects.LinkFileList"
+
+  "/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/swift-version--58304C5D6DBC2206.txt":
+    tool: write-auxiliary-file
+    inputs: ["<swift-get-version>","/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc"]
+    outputs: ["/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/swift-version--58304C5D6DBC2206.txt"]
+    always-out-of-date: "true"
+    description: "Write auxiliary file /Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/swift-version--58304C5D6DBC2206.txt"
+
+  "<spinach-arm64-apple-macosx-release.exe>":
+    tool: phony
+    inputs: ["/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach"]
+    outputs: ["<spinach-arm64-apple-macosx-release.exe>"]
+
+  "<spinach-arm64-apple-macosx-release.module>":
+    tool: phony
+    inputs: ["/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/ContentView.swift.o","/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/HistoryStore.swift.o","/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/OllamaClient.swift.o","/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/SpinachApp.swift.o","/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/Templates.swift.o","/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/Modules/spinach.swiftmodule"]
+    outputs: ["<spinach-arm64-apple-macosx-release.module>"]
+
+  "C.spinach-arm64-apple-macosx-release.exe":
+    tool: shell
+    inputs: ["/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/ContentView.swift.o","/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/HistoryStore.swift.o","/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/OllamaClient.swift.o","/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/SpinachApp.swift.o","/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/Templates.swift.o","/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.product/Objects.LinkFileList"]
+    outputs: ["/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach"]
+    description: "Linking ./.build/arm64-apple-macosx/release/spinach"
+    args: ["/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc","-L","/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release","-o","/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach","-module-name","spinach","-Xlinker","-no_warn_duplicate_libraries","-emit-executable","-Xlinker","-dead_strip","-Xlinker","-alias","-Xlinker","_spinach_main","-Xlinker","_main","-Xlinker","-rpath","-Xlinker","@loader_path","@/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.product/Objects.LinkFileList","-Xlinker","-rpath","-Xlinker","/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-6.2/macosx","-target","arm64-apple-macosx14.0","-plugin-path","/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing","-sdk","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk","-F","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks","-I","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib","-L","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib","-g"]
+
+  "C.spinach-arm64-apple-macosx-release.module":
+    tool: shell
+    inputs: ["/Users/csoteras/Documents/Develop/test/spinach/Sources/spinach/ContentView.swift","/Users/csoteras/Documents/Develop/test/spinach/Sources/spinach/HistoryStore.swift","/Users/csoteras/Documents/Develop/test/spinach/Sources/spinach/OllamaClient.swift","/Users/csoteras/Documents/Develop/test/spinach/Sources/spinach/SpinachApp.swift","/Users/csoteras/Documents/Develop/test/spinach/Sources/spinach/Templates.swift","/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/swift-version--58304C5D6DBC2206.txt","/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/sources"]
+    outputs: ["/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/ContentView.swift.o","/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/HistoryStore.swift.o","/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/OllamaClient.swift.o","/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/SpinachApp.swift.o","/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/Templates.swift.o","/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/Modules/spinach.swiftmodule"]
+    description: "Compiling Swift Module 'spinach' (5 sources)"
+    args: ["/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc","-module-name","spinach","-emit-dependencies","-emit-module","-emit-module-path","/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/Modules/spinach.swiftmodule","-output-file-map","/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/output-file-map.json","-whole-module-optimization","-num-threads","18","-c","@/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/spinach.build/sources","-I","/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/Modules","-target","arm64-apple-macosx14.0","-whole-module-optimization","-num-threads","18","-serialize-diagnostics","-O","-j18","-DSWIFT_PACKAGE","-DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE","-module-cache-path","/Users/csoteras/Documents/Develop/test/spinach/.build/arm64-apple-macosx/release/ModuleCache","-parseable-output","-Xfrontend","-entry-point-function-name","-Xfrontend","spinach_main","-swift-version","5","-plugin-path","/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing","-sdk","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk","-F","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks","-I","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib","-L","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib","-g","-Xcc","-isysroot","-Xcc","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk","-Xcc","-F","-Xcc","/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks","-Xcc","-fPIC","-Xcc","-g","-package-name","spinach"]
+
+  "PackageStructure":
+    tool: package-structure-tool
+    inputs: ["/Users/csoteras/Documents/Develop/test/spinach/Sources/spinach/","/Users/csoteras/Documents/Develop/test/spinach/Package.swift","/Users/csoteras/Documents/Develop/test/spinach/Package.resolved"]
+    outputs: ["<PackageStructure>"]
+    description: "Planning build"
+    allow-missing-inputs: true
+
