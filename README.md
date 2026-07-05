@@ -24,6 +24,8 @@ open dist/     # Finder が開くので spinach.app を Dock へドラッグ
 
 （`dist/spinach.app` を `~/Applications` に移してもよい。コード変更後は `./make-app.sh` を再実行）
 
+アプリアイコンは `AppIcon.icns`（プロジェクト直下）。差し替える場合は元画像から `.iconset` を作り直し、`iconutil -c icns` で `AppIcon.icns` を上書きしてから `./make-app.sh` を再実行する。
+
 ## 使い方
 
 1. 左のタブでモードを選ぶ（進捗報告 / 相談・質問 / 仕様確認 / 障害一報）

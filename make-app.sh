@@ -7,9 +7,13 @@ swift build -c release
 
 APP="dist/spinach.app"
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 cp .build/release/spinach "$APP/Contents/MacOS/spinach"
+
+if [ -f AppIcon.icns ]; then
+    cp AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+fi
 
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -24,6 +28,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <string>spinach</string>
     <key>CFBundleDisplayName</key>
     <string>spinach</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon.icns</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
