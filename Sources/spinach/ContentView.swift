@@ -4,14 +4,20 @@ import Combine
 
 @MainActor
 final class AppState: ObservableObject {
+    @Published var tab: AppTab = .progress {
+        didSet {
+            if let reportMode = tab.reportMode { mode = reportMode }
+        }
+    }
     @Published var mode: ReportMode = .progress
-    @Published var input: String = ""
-    @Published var result: GenerationResult?
+    // タブ（レポートモード）ごとに入力・結果・エラーを保持し、タブ切替で失われないようにする
+    @Published var inputs: [ReportMode: String] = [:]
+    @Published var results: [ReportMode: GenerationResult] = [:]
+    @Published var errors: [ReportMode: DisplayError] = [:]
     @Published var isLoading = false
-    @Published var errorMessage: String?
+    @Published var isLoadingModels = false
     @Published var models: [String] = []
     @Published var selectedModel: String = ""
-    @Published var copied = false
     @Published var showSettings = false
 
     // 「もっと短く」用: 現在の出力を生成したときの入力とモード
@@ -20,6 +26,8 @@ final class AppState: ObservableObject {
 
     let history = HistoryStore()
     let promptStore = PromptStore()
+    let settings = AppSettings()
+    let meeting = MeetingState()
     private var cancellables: Set<AnyCancellable> = []
 
     init() {
@@ -29,64 +37,108 @@ final class AppState: ObservableObject {
             .store(in: &cancellables)
     }
 
+    var currentInput: String { inputs[mode] ?? "" }
+    var currentResult: GenerationResult? { results[mode] }
+    var currentError: DisplayError? { errors[mode] }
+
     func loadModels() async {
+        isLoadingModels = true
         do {
             models = try await OllamaClient.listModels()
-            if selectedModel.isEmpty, let first = models.first {
+            if selectedModel.isEmpty || !models.contains(selectedModel), let first = models.first {
                 selectedModel = first
             }
+        } catch is CancellationError {
         } catch {
-            errorMessage = error.localizedDescription
+            models = []
+            errors[mode] = DisplayError(error)
         }
+        isLoadingModels = false
     }
 
     func generate(shorten: Bool = false) {
-        let targetInput = shorten ? generatedInput : input.trimmingCharacters(in: .whitespacesAndNewlines)
+        let targetInput = shorten ? generatedInput : currentInput.trimmingCharacters(in: .whitespacesAndNewlines)
         let targetMode = shorten ? generatedMode : mode
         guard !targetInput.isEmpty, !selectedModel.isEmpty, !isLoading else { return }
 
         isLoading = true
-        errorMessage = nil
+        errors[targetMode] = nil
         Task {
             do {
                 let result = try await OllamaClient.generate(
                     model: selectedModel, mode: targetMode, input: targetInput,
                     promptTemplate: promptStore.template, shorten: shorten
                 )
-                self.result = result
+                self.results[targetMode] = result
                 self.generatedInput = targetInput
                 self.generatedMode = targetMode
                 self.history.add(mode: targetMode, input: targetInput, result: result)
+            } catch is CancellationError {
             } catch {
-                self.errorMessage = error.localizedDescription
+                self.errors[targetMode] = DisplayError(error)
             }
             self.isLoading = false
         }
     }
 
     func showHistory(_ entry: HistoryEntry) {
-        result = GenerationResult(report: entry.report, questions: entry.questions,
-                                  suggestions: entry.suggestions ?? [])
+        results[entry.mode] = GenerationResult(report: entry.report, questions: entry.questions,
+                                               suggestions: entry.suggestions ?? [])
         generatedInput = entry.input
         generatedMode = entry.mode
-    }
-
-    func copyReport() {
-        guard let report = result?.report else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(report, forType: .string)
-        copied = true
-        Task {
-            try? await Task.sleep(for: .seconds(1.5))
-            copied = false
-        }
+        // 該当モードのタブへ切り替えて結果を見せる
+        tab = AppTab(reportMode: entry.mode)
     }
 }
 
 struct ContentView: View {
     @StateObject private var state = AppState()
+    @State private var confirmingClearHistory = false
 
     var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: Theme.Spacing.sm) {
+                Picker("モード", selection: $state.tab) {
+                    ForEach(AppTab.allCases) { tab in
+                        Text(tab.rawValue).tag(tab)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+
+                Button {
+                    state.showSettings = true
+                } label: {
+                    Image(systemName: "gearshape")
+                }
+                .help("設定（プロンプト / Ollama 接続先）")
+            }
+            .padding([.horizontal, .top], Theme.Spacing.md)
+
+            switch state.tab {
+            case .meetingPrep:
+                MeetingPrepView(meeting: state.meeting,
+                                models: state.models, selectedModel: $state.selectedModel,
+                                isLoadingModels: state.isLoadingModels,
+                                onRetryModels: { Task { await state.loadModels() } })
+            case .practice:
+                PracticeView(meeting: state.meeting,
+                             models: state.models, selectedModel: $state.selectedModel,
+                             isLoadingModels: state.isLoadingModels,
+                             onRetryModels: { Task { await state.loadModels() } },
+                             onOpenPrepTab: { state.tab = .meetingPrep })
+            default:
+                reportLayout
+            }
+        }
+        .task { await state.loadModels() }
+        .sheet(isPresented: $state.showSettings) {
+            SettingsSheet(promptStore: state.promptStore, settings: state.settings,
+                          onConnectionSaved: { Task { await state.loadModels() } })
+        }
+    }
+
+    private var reportLayout: some View {
         HSplitView {
             inputPane
                 .frame(minWidth: 360, idealWidth: 420)
@@ -97,91 +149,65 @@ struct ContentView: View {
                     .frame(minWidth: 180, idealWidth: 220, maxWidth: 300)
             }
         }
-        .task { await state.loadModels() }
     }
 
-    // MARK: - 左: モードタブ + 入力
+    // MARK: - 左: 入力
+
+    private var inputBinding: Binding<String> {
+        Binding(get: { state.inputs[state.mode] ?? "" },
+                set: { state.inputs[state.mode] = $0 })
+    }
 
     private var inputPane: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Picker("モード", selection: $state.mode) {
-                ForEach(ReportMode.allCases) { mode in
-                    Text(mode.rawValue).tag(mode)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-
+        VStack(alignment: .leading, spacing: Theme.Spacing.md) {
             // 整形前に出力の型がわかるプレビュー
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 Text("出力の型")
-                    .font(.caption.bold())
+                    .font(Theme.Fonts.fieldLabel)
                     .foregroundStyle(.secondary)
                 Text(state.mode.template)
-                    .font(.system(size: 11, design: .monospaced))
+                    .font(Theme.Fonts.mono)
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(8)
-            .background(Color.secondary.opacity(0.08))
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .panelCard(padding: Theme.Spacing.sm)
 
-            ZStack(alignment: .topLeading) {
-                TextEditor(text: $state.input)
-                    .font(.system(size: 14))
-                    .scrollContentBackground(.hidden)
-                    .padding(6)
-                    .background(Color(nsColor: .textBackgroundColor))
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8)
-                            .stroke(Color.secondary.opacity(0.3))
-                    )
-                if state.input.isEmpty {
-                    Text("思いつくままに書いてください。整理しなくていいです")
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 14)
-                        .padding(.leading, 12)
-                        .allowsHitTesting(false)
-                }
-            }
+            PlaceholderTextEditor(text: inputBinding,
+                                  placeholder: "思いつくままに書いてください。整理しなくていいです",
+                                  fontSize: 14)
 
             HStack {
                 Button {
                     state.generate()
                 } label: {
-                    Label("整形する", systemImage: "wand.and.stars")
+                    if state.isLoading {
+                        HStack(spacing: Theme.Spacing.xs) {
+                            ProgressView().controlSize(.small)
+                            Text("整形中…")
+                        }
                         .frame(maxWidth: .infinity)
+                    } else {
+                        Label("整形する", systemImage: "wand.and.stars")
+                            .frame(maxWidth: .infinity)
+                    }
                 }
                 .controlSize(.large)
                 .buttonStyle(.borderedProminent)
-                .disabled(state.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || state.isLoading)
+                .disabled(state.currentInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || state.isLoading)
 
-                Picker("", selection: $state.selectedModel) {
-                    ForEach(state.models, id: \.self) { Text($0).tag($0) }
-                }
-                .labelsHidden()
-                .frame(width: 160)
-
-                Button {
-                    state.showSettings = true
-                } label: {
-                    Image(systemName: "gearshape")
-                }
-                .help("プロンプト設定")
+                ModelPicker(selection: $state.selectedModel, models: state.models,
+                            isLoading: state.isLoadingModels,
+                            onRetry: { Task { await state.loadModels() } })
             }
         }
-        .padding(12)
-        .sheet(isPresented: $state.showSettings) {
-            PromptSettingsView(promptStore: state.promptStore)
-        }
+        .padding(Theme.Spacing.md)
     }
 
     // MARK: - 中央: 出力
 
     private var outputPane: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Theme.Spacing.md) {
             HStack {
                 Text("出力")
                     .font(.headline)
@@ -191,22 +217,19 @@ struct ContentView: View {
                 } label: {
                     Label("もっと短く", systemImage: "arrow.down.right.and.arrow.up.left")
                 }
-                .disabled(state.result == nil || state.isLoading)
+                .buttonStyle(.bordered)
+                .disabled(state.currentResult == nil || state.isLoading)
 
-                Button {
-                    state.copyReport()
-                } label: {
-                    Label(state.copied ? "コピーしました" : "コピー", systemImage: state.copied ? "checkmark" : "doc.on.doc")
-                }
-                .disabled(state.result == nil)
+                CopyButton(text: state.currentResult?.report ?? "")
+                    .buttonStyle(.bordered)
             }
 
             ZStack {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        if let result = state.result {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+                        if let result = state.currentResult {
                             Text(result.report)
-                                .font(.system(size: 14))
+                                .font(Theme.Fonts.bodyLarge)
                                 .textSelection(.enabled)
                                 .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -219,24 +242,21 @@ struct ContentView: View {
                                 itemsBox(title: "補足すると良さそうな情報", items: result.suggestions,
                                          icon: "lightbulb", tint: .orange)
                             }
-                        } else if !state.isLoading {
-                            Text("左に書いて「整形する」を押してください")
-                                .foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity, alignment: .center)
-                                .padding(.top, 40)
+                        } else if !state.isLoading && state.currentError == nil {
+                            EmptyStateView(icon: "wand.and.stars",
+                                           title: "左に思いつくまま書いて「整形する」",
+                                           message: "整理は不要です。乱雑なメモから上司に送れる報告文を作ります")
                         }
 
-                        if let error = state.errorMessage {
-                            Text(error)
-                                .foregroundStyle(.red)
-                                .font(.system(size: 13))
+                        if let error = state.currentError {
+                            ErrorBanner(message: error.message, hint: error.hint)
                         }
                     }
-                    .padding(4)
+                    .padding(Theme.Spacing.xs)
                 }
 
                 if state.isLoading {
-                    VStack(spacing: 8) {
+                    VStack(spacing: Theme.Spacing.sm) {
                         ProgressView()
                         Text("整形中…")
                             .foregroundStyle(.secondary)
@@ -246,41 +266,56 @@ struct ContentView: View {
                 }
             }
         }
-        .padding(12)
+        .padding(Theme.Spacing.md)
     }
 
     private func itemsBox(title: String, items: [String], icon: String, tint: Color) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Label(title, systemImage: icon)
-                .font(.subheadline.bold())
+                .font(Theme.Fonts.sectionTitle)
                 .foregroundStyle(tint == .secondary ? Color.secondary : tint)
             ForEach(items, id: \.self) { item in
                 Text("・\(item)")
-                    .font(.system(size: 13))
+                    .font(Theme.Fonts.body)
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
             }
         }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(tint.opacity(0.08))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .panelCard(background: tint.opacity(0.08))
     }
 
     // MARK: - 右: 履歴
 
     private var historyPane: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("履歴（直近\(HistoryStore.maxEntries)件）")
-                .font(.headline)
-                .padding(.horizontal, 12)
-                .padding(.top, 12)
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            HStack {
+                Text("履歴（直近\(HistoryStore.maxEntries)件）")
+                    .font(.headline)
+                Spacer()
+                Button {
+                    confirmingClearHistory = true
+                } label: {
+                    Image(systemName: "trash")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .disabled(state.history.entries.isEmpty)
+                .help("履歴をすべて削除")
+            }
+            .padding(.horizontal, Theme.Spacing.md)
+            .padding(.top, Theme.Spacing.md)
+            .confirmationDialog("履歴をすべて削除しますか？", isPresented: $confirmingClearHistory) {
+                Button("すべて削除", role: .destructive) { state.history.clear() }
+                Button("キャンセル", role: .cancel) {}
+            } message: {
+                Text("この操作は取り消せません。")
+            }
 
             if state.history.entries.isEmpty {
-                Text("まだありません")
-                    .foregroundStyle(.secondary)
-                    .font(.system(size: 12))
-                    .padding(.horizontal, 12)
+                EmptyStateView(icon: "clock",
+                               title: "まだありません",
+                               message: "整形すると自動でここに残ります")
+                    .padding(.horizontal, Theme.Spacing.md)
                 Spacer()
             } else {
                 List(state.history.entries) { entry in
@@ -290,17 +325,17 @@ struct ContentView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             HStack {
                                 Text(entry.mode.rawValue)
-                                    .font(.system(size: 11, weight: .semibold))
+                                    .font(Theme.Fonts.smallBadge)
                                     .padding(.horizontal, 5)
                                     .padding(.vertical, 1)
-                                    .background(Color.accentColor.opacity(0.15))
+                                    .background(Theme.Colors.badgeBG)
                                     .clipShape(Capsule())
                                 Text(entry.date, format: .dateTime.month().day().hour().minute())
-                                    .font(.system(size: 10))
+                                    .font(Theme.Fonts.tiny)
                                     .foregroundStyle(.secondary)
                             }
                             Text(entry.report)
-                                .font(.system(size: 11))
+                                .font(Theme.Fonts.captionSmall)
                                 .lineLimit(2)
                                 .foregroundStyle(.secondary)
                         }
@@ -313,57 +348,229 @@ struct ContentView: View {
     }
 }
 
-// MARK: - プロンプト設定
+// MARK: - 設定シート（プロンプト / 接続）
+
+struct SettingsSheet: View {
+    @ObservedObject var promptStore: PromptStore
+    @ObservedObject var settings: AppSettings
+    var onConnectionSaved: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    private enum Page: String, CaseIterable, Identifiable {
+        case prompt = "プロンプト"
+        case connection = "接続"
+        var id: String { rawValue }
+    }
+    @State private var page: Page = .prompt
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+            HStack {
+                Text("設定")
+                    .font(.headline)
+                Picker("ページ", selection: $page) {
+                    ForEach(Page.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 220)
+                Spacer()
+                Button("閉じる") { dismiss() }
+            }
+
+            // switch で切り替えるとページ移動のたびに @State（未保存の編集）が破棄されるため、
+            // 両ページを保持して表示だけ切り替える
+            ZStack {
+                PromptSettingsView(promptStore: promptStore)
+                    .opacity(page == .prompt ? 1 : 0)
+                    .allowsHitTesting(page == .prompt)
+                ConnectionSettingsView(settings: settings, onSaved: onConnectionSaved)
+                    .opacity(page == .connection ? 1 : 0)
+                    .allowsHitTesting(page == .connection)
+            }
+        }
+        .padding(Theme.Spacing.lg)
+        .frame(width: 680, height: 560)
+    }
+}
+
+// MARK: - プロンプト設定ページ
 
 struct PromptSettingsView: View {
     @ObservedObject var promptStore: PromptStore
-    @Environment(\.dismiss) private var dismiss
     @State private var draft: String = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("システムプロンプトの編集")
-                .font(.headline)
-
             Text("LLMに渡すシステムプロンプトです。以下のプレースホルダーが生成時に置換されます:\n{{MODE}} = モード名 / {{TEMPLATE}} = モードのテンプレート / {{MODE_NOTE}} = モード固有の注意 / {{Q_SEP}} {{S_SEP}} = 質問・補足セクションの区切り行")
-                .font(.system(size: 11))
+                .font(Theme.Fonts.captionSmall)
                 .foregroundStyle(.secondary)
 
             TextEditor(text: $draft)
-                .font(.system(size: 12, design: .monospaced))
+                .font(Theme.Fonts.monoEditor)
                 .scrollContentBackground(.hidden)
                 .padding(6)
-                .background(Color(nsColor: .textBackgroundColor))
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.3)))
+                .background(Theme.Colors.inputBG)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.medium))
+                .overlay(RoundedRectangle(cornerRadius: Theme.Radius.medium).stroke(Theme.Colors.border))
 
             HStack {
                 Button("デフォルトに戻す") {
                     draft = Prompt.defaultTemplate
                 }
+                .buttonStyle(.bordered)
                 .disabled(draft == Prompt.defaultTemplate)
 
                 if draft != promptStore.template {
                     Text("未保存の変更があります")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.orange)
+                        .font(Theme.Fonts.captionSmall)
+                        .foregroundStyle(Theme.Colors.warning)
                 }
 
                 Spacer()
 
-                Button("キャンセル") { dismiss() }
-
                 Button("保存") {
                     promptStore.template = draft
                     promptStore.save()
-                    dismiss()
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                          || draft == promptStore.template)
             }
         }
-        .padding(16)
-        .frame(width: 680, height: 560)
         .onAppear { draft = promptStore.template }
+    }
+}
+
+// MARK: - 接続設定ページ
+
+struct ConnectionSettingsView: View {
+    @ObservedObject var settings: AppSettings
+    var onSaved: () -> Void
+
+    @State private var hostDraft = ""
+    @State private var portDraft = ""
+    @State private var isTesting = false
+    @State private var testMessage: String?
+    @State private var testSucceeded = false
+
+    private var draftURL: URL? {
+        let host = hostDraft.trimmingCharacters(in: .whitespaces)
+        guard !host.isEmpty, let port = Int(portDraft), (1...65535).contains(port) else { return nil }
+        return URL(string: "http://\(host):\(port)")
+    }
+
+    private var isDirty: Bool {
+        hostDraft != settings.host || portDraft != String(settings.port)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+            Text("Ollama サーバーの接続先です。通常は変更不要です（デフォルト: localhost:11434）。")
+                .font(Theme.Fonts.captionSmall)
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: Theme.Spacing.sm) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                    Text("ホスト")
+                        .font(Theme.Fonts.fieldLabel)
+                        .foregroundStyle(.secondary)
+                    TextField("localhost", text: $hostDraft)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 240)
+                }
+                VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                    Text("ポート")
+                        .font(Theme.Fonts.fieldLabel)
+                        .foregroundStyle(.secondary)
+                    TextField("11434", text: $portDraft)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 90)
+                }
+            }
+
+            HStack(spacing: Theme.Spacing.sm) {
+                Button {
+                    testConnection()
+                } label: {
+                    if isTesting {
+                        HStack(spacing: Theme.Spacing.xs) {
+                            ProgressView().controlSize(.small)
+                            Text("接続テスト中…")
+                        }
+                    } else {
+                        Label("接続テスト", systemImage: "bolt.horizontal")
+                    }
+                }
+                .buttonStyle(.bordered)
+                .disabled(draftURL == nil || isTesting)
+
+                if let testMessage {
+                    Label(testMessage, systemImage: testSucceeded ? "checkmark.circle.fill" : "xmark.circle.fill")
+                        .font(Theme.Fonts.caption)
+                        .foregroundStyle(testSucceeded ? Color.green : Theme.Colors.danger)
+                }
+            }
+
+            if draftURL == nil {
+                Text("ホストとポート（1〜65535）を正しく入力してください。")
+                    .font(Theme.Fonts.captionSmall)
+                    .foregroundStyle(Theme.Colors.warning)
+            }
+
+            Spacer()
+
+            HStack {
+                Button("デフォルトに戻す") {
+                    settings.resetToDefault()
+                    loadDrafts()
+                    onSaved()
+                }
+                .buttonStyle(.bordered)
+                .disabled(!settings.isCustomized && !isDirty)
+
+                if isDirty {
+                    Text("未保存の変更があります")
+                        .font(Theme.Fonts.captionSmall)
+                        .foregroundStyle(Theme.Colors.warning)
+                }
+
+                Spacer()
+
+                Button("保存") {
+                    guard let port = Int(portDraft) else { return }
+                    settings.host = hostDraft
+                    settings.port = port
+                    settings.save()
+                    loadDrafts()
+                    onSaved()
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(draftURL == nil || !isDirty)
+            }
+        }
+        .onAppear { loadDrafts() }
+    }
+
+    private func loadDrafts() {
+        hostDraft = settings.host
+        portDraft = String(settings.port)
+    }
+
+    private func testConnection() {
+        guard let url = draftURL else { return }
+        isTesting = true
+        testMessage = nil
+        Task {
+            do {
+                let models = try await OllamaClient.listModels(baseURL: url)
+                testSucceeded = true
+                testMessage = "接続成功（モデル \(models.count) 件）"
+            } catch {
+                testSucceeded = false
+                testMessage = error.localizedDescription
+            }
+            isTesting = false
+        }
     }
 }

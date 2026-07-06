@@ -41,6 +41,11 @@ final class HistoryStore: ObservableObject {
         save()
     }
 
+    func clear() {
+        entries = []
+        save()
+    }
+
     private func load() {
         guard let data = try? Data(contentsOf: fileURL),
               let decoded = try? JSONDecoder().decode([HistoryEntry].self, from: data) else { return }
