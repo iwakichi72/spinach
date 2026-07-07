@@ -6,6 +6,14 @@ cd "$(dirname "$0")"
 swift build -c release
 
 APP="dist/spinach.app"
+
+clean_app_xattrs() {
+    # quarantine や Finder 情報などの拡張属性が残ると codesign 検証で弾かれるため消しておく
+    xattr -cr "$APP"
+    xattr -d com.apple.FinderInfo "$APP" 2>/dev/null || true
+    xattr -d "com.apple.fileprovider.fpfs#P" "$APP" 2>/dev/null || true
+}
+
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
@@ -47,7 +55,13 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 PLIST
 
 # ad-hoc署名（ローカル実行用）
+clean_app_xattrs
 codesign --force -s - "$APP"
+sleep 1
+clean_app_xattrs
+codesign --verify "$APP"
+sleep 1
+clean_app_xattrs
 
 echo "生成完了: $APP"
 echo "Dockに常駐させるには: open dist/ で Finder を開き、spinach.app を Dock へドラッグ"
