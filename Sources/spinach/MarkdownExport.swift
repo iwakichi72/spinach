@@ -33,7 +33,7 @@ enum MarkdownExport {
     static func markdown(for log: PracticeLog) -> String {
         var sections: [String] = [
             "# 質疑練習ログ: \(log.prepPurpose)",
-            "実施日: \(dateString(log.date)) / 厳しさ: \(log.strictness.rawValue)",
+            "実施日: \(dateString(log.date)) / 厳しさ: \(log.strictness.displayName)",
         ]
         for (index, turn) in log.turns.enumerated() {
             var block = "## Q\(index + 1). \(turn.question)"

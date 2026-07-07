@@ -54,6 +54,32 @@ enum ReportMode: String, CaseIterable, Identifiable, Codable {
             return ""
         }
     }
+
+    var templateSummary: String {
+        switch self {
+        case .progress:
+            return "タスク名・状況・完了・次・懸念"
+        case .consult:
+            return "相談内容・詰まり・自分の仮説・聞きたいこと"
+        case .specCheck:
+            return "理解・確認理由・進めてよいか・回答期限"
+        case .incident:
+            return "事象・検知・影響・対応・次報"
+        }
+    }
+
+    var messyInputExample: String {
+        switch self {
+        case .progress:
+            return "例: CSVの実装だいたい終わった、PDFはライブラリ迷い中、来週レビューしたい"
+        case .consult:
+            return "例: APIの責務で迷ってる。自分は既存側に寄せたいけど影響範囲が不安"
+        case .specCheck:
+            return "例: 予約キャンセルは前日まで無料って理解で進めていいか確認したい"
+        case .incident:
+            return "例: 10:20から一部ユーザーで保存失敗。原因まだ調査中、ログ見てる"
+        }
+    }
 }
 
 enum Prompt {

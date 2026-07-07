@@ -82,13 +82,13 @@ struct PracticeView: View {
                     .foregroundStyle(.secondary)
                 Picker("厳しさ", selection: $meeting.strictness) {
                     ForEach(Strictness.allCases) { s in
-                        Text(s.rawValue).tag(s)
+                        Text(s.displayName).tag(s)
                     }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .frame(width: 200)
-                .help("普通: 回答を素直に受け取り次の質問へ進みます / 意地悪: 数字の根拠や曖昧な箇所を1回だけ追撃してきます")
+                .help(Strictness.allCases.map { "\($0.displayName): \($0.helpText)" }.joined(separator: " / "))
 
                 HStack {
                     Button {
@@ -109,6 +109,7 @@ struct PracticeView: View {
                     .controlSize(.large)
                     .buttonStyle(.borderedProminent)
                     .disabled(selectedPrep == nil || meeting.isWaitingReply || selectedModel.isEmpty)
+                    .keyboardShortcut(.return, modifiers: .command)
 
                     ModelPicker(selection: $selectedModel, models: models,
                                 isLoading: isLoadingModels, onRetry: onRetryModels)
@@ -131,7 +132,7 @@ struct PracticeView: View {
                 if let log = meeting.practiceLog {
                     Text("\(min(log.turns.count, MeetingState.maxQuestions))/\(MeetingState.maxQuestions)問目")
                         .font(.headline)
-                    Text("厳しさ: \(log.strictness.rawValue)")
+                    Text("厳しさ: \(log.strictness.displayName)")
                         .font(Theme.Fonts.captionSmall)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
@@ -224,6 +225,7 @@ struct PracticeView: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(answerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                               || meeting.isWaitingReply || !canAnswer)
+                    .keyboardShortcut(.return, modifiers: .command)
                 }
                 .padding(Theme.Spacing.md)
             }
@@ -363,6 +365,7 @@ struct PracticeView: View {
                         .padding(Theme.Spacing.lg)
                         .frame(width: 300)
                 }
+                .accessibilityLabel("逃げ道フレーズの説明")
                 Spacer()
                 Button {
                     showPhraseEditor = true
@@ -372,6 +375,7 @@ struct PracticeView: View {
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
                 .help("フレーズを編集")
+                .accessibilityLabel("フレーズを編集")
             }
             Text("答えに詰まったらこのまま使ってください")
                 .font(Theme.Fonts.captionSmall)

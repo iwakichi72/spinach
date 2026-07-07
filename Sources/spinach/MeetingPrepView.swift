@@ -285,6 +285,7 @@ struct MeetingPrepView: View {
                     .controlSize(.large)
                     .buttonStyle(.borderedProminent)
                     .disabled(!meeting.canGeneratePrep || selectedModel.isEmpty)
+                    .keyboardShortcut(.return, modifiers: .command)
                 }
 
                 ModelPicker(selection: $selectedModel, models: models,
@@ -329,6 +330,9 @@ struct MeetingPrepView: View {
                     }
 
                     if let result = meeting.prepResult {
+                        if !result.unresolvedQAItems.isEmpty {
+                            unresolvedChecklist(result)
+                        }
                         if !result.agenda.isEmpty {
                             section(title: "アジェンダ", icon: "list.bullet.clipboard",
                                     copyText: result.agenda, isExpanded: $agendaExpanded) {
@@ -406,6 +410,7 @@ struct MeetingPrepView: View {
             .frame(width: 340)
         }
         .help("想定問答集の見方")
+        .accessibilityLabel("想定問答集の見方")
     }
 
     private func section<Content: View, Accessory: View>(
@@ -445,6 +450,37 @@ struct MeetingPrepView: View {
                                         @ViewBuilder content: () -> Content) -> some View {
         section(title: title, icon: icon, copyText: copyText, isExpanded: isExpanded,
                 accessory: { EmptyView() }, content: content)
+    }
+
+    private func unresolvedChecklist(_ result: MeetingPrepResult) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            HStack {
+                Label("会議前に埋めること（\(result.unresolvedQAItems.count)件）",
+                      systemImage: "exclamationmark.triangle.fill")
+                    .font(Theme.Fonts.sectionTitle)
+                    .foregroundStyle(Theme.Colors.danger)
+                Spacer()
+                CopyButton(text: result.unresolvedChecklistText)
+                    .controlSize(.small)
+            }
+
+            ForEach(result.unresolvedQAItems) { item in
+                VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                    Text("[\(item.quadrant.rawValue)] \(item.question)")
+                        .font(.system(size: 13, weight: .semibold))
+                        .textSelection(.enabled)
+                    Text(item.answerDraft)
+                        .font(Theme.Fonts.caption)
+                        .foregroundStyle(Theme.Colors.danger)
+                        .textSelection(.enabled)
+                }
+                .padding(Theme.Spacing.sm)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.Colors.dangerBG)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.small))
+            }
+        }
+        .panelCard(background: Theme.Colors.warningBG)
     }
 
     private func qaList(_ result: MeetingPrepResult) -> some View {

@@ -169,4 +169,37 @@ final class ParserTests: XCTestCase {
         let items = MeetingPrompts.parseQA(content, quadrant: .schedule)
         XCTAssertEqual(items.count, 5)
     }
+
+    // MARK: Product UI support
+
+    func testMeetingPrepResultCollectsUnresolvedQAItems() {
+        let unresolved = QAItem(id: UUID(), quadrant: .risk, question: "障害時の切り戻しは",
+                                answerDraft: "（←要記入）ここが答えられないと危険",
+                                readiness: .takeBack)
+        let resolved = QAItem(id: UUID(), quadrant: .tech, question: "実装方式は",
+                              answerDraft: "既存のジョブ基盤を使います",
+                              readiness: .immediate)
+        let result = MeetingPrepResult(id: UUID(), date: Date(), input: MeetingPrepInput(),
+                                       agenda: "", script: "", qaItems: [resolved, unresolved])
+
+        XCTAssertEqual(result.unresolvedQAItems.map(\.question), ["障害時の切り戻しは"])
+        XCTAssertTrue(result.unresolvedChecklistText.contains("会議前に埋めること"))
+        XCTAssertTrue(result.unresolvedChecklistText.contains("障害時の切り戻しは"))
+    }
+
+    func testStrictnessKeepsStoredRawValueButShowsSofterLabel() {
+        XCTAssertEqual(Strictness.mean.rawValue, "意地悪")
+        XCTAssertEqual(Strictness.mean.displayName, "厳しめ")
+        XCTAssertEqual(Strictness.normal.displayName, "普通")
+    }
+
+    func testGenerationActionStatusExplainsDisabledReasons() {
+        XCTAssertEqual(GenerationActionStatus(input: "", selectedModel: "qwen", isLoading: false).message,
+                       "メモを入力すると整形できます")
+        XCTAssertEqual(GenerationActionStatus(input: "作業メモ", selectedModel: "", isLoading: false).message,
+                       "Ollamaモデルを選択してください")
+        XCTAssertEqual(GenerationActionStatus(input: "作業メモ", selectedModel: "qwen", isLoading: true).message,
+                       "整形中です")
+        XCTAssertNil(GenerationActionStatus(input: "作業メモ", selectedModel: "qwen", isLoading: false).message)
+    }
 }

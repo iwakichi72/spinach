@@ -27,19 +27,28 @@ struct ModelPicker: View {
                 ProgressView()
                     .controlSize(.small)
                     .help("モデル一覧を取得中…")
+                Text("モデル取得中")
+                    .font(Theme.Fonts.captionSmall)
+                    .foregroundStyle(.secondary)
             } else if models.isEmpty, let onRetry {
+                Text("モデル未取得")
+                    .font(Theme.Fonts.captionSmall)
+                    .foregroundStyle(.secondary)
                 Button {
                     onRetry()
                 } label: {
                     Image(systemName: "arrow.clockwise")
                 }
                 .help("モデル一覧を取得できませんでした。Ollama の起動と接続設定を確認して再取得してください。")
+                .accessibilityLabel("モデル一覧を再取得")
+            } else {
+                Picker("モデル", selection: $selection) {
+                    ForEach(models, id: \.self) { Text($0).tag($0) }
+                }
+                .labelsHidden()
+                .frame(width: 160)
+                .accessibilityLabel("Ollamaモデル")
             }
-            Picker("モデル", selection: $selection) {
-                ForEach(models, id: \.self) { Text($0).tag($0) }
-            }
-            .labelsHidden()
-            .frame(width: 160)
         }
     }
 }
@@ -68,6 +77,7 @@ struct CopyButton: View {
             }
         }
         .disabled(text.isEmpty)
+        .accessibilityLabel(copied ? "コピーしました" : label)
     }
 }
 

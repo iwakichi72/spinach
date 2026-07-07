@@ -88,10 +88,23 @@ struct MeetingPrepResult: Codable, Identifiable {
     /// アジェンダ・台本・想定問答をまとめた「すべてコピー」用テキスト
     var fullText: String {
         [
+            unresolvedChecklistText.isEmpty ? nil : "■ \(unresolvedChecklistText)",
             agenda.isEmpty ? nil : "■ アジェンダ\n\(agenda)",
             script.isEmpty ? nil : "■ 説明台本\n\(script)",
             qaItems.isEmpty ? nil : "■ 想定問答集\n\(qaText)",
         ].compactMap { $0 }.joined(separator: "\n\n")
+    }
+
+    var unresolvedQAItems: [QAItem] {
+        qaItems.filter(\.needsFill)
+    }
+
+    var unresolvedChecklistText: String {
+        guard !unresolvedQAItems.isEmpty else { return "" }
+        let lines = unresolvedQAItems.enumerated().map { index, item in
+            "\(index + 1). [\(item.quadrant.rawValue)] \(item.question)\n   \(item.answerDraft)"
+        }
+        return "会議前に埋めること（\(unresolvedQAItems.count)件）\n" + lines.joined(separator: "\n")
     }
 }
 
@@ -102,6 +115,22 @@ enum Strictness: String, Codable, CaseIterable, Identifiable {
     case mean = "意地悪"
 
     var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .normal: return "普通"
+        case .mean: return "厳しめ"
+        }
+    }
+
+    var helpText: String {
+        switch self {
+        case .normal:
+            return "回答を素直に受け取り、次の質問へ進みます"
+        case .mean:
+            return "数字の根拠や曖昧な箇所を1回だけ深掘りします"
+        }
+    }
 }
 
 struct PracticeTurn: Codable, Identifiable {
@@ -129,4 +158,27 @@ enum EscapePhrases {
         "ご質問の意図は〜という理解で合っていますか？",
         "その点は〇〇さんの領域なので、補足いただけますか",
     ]
+}
+
+struct GenerationActionStatus {
+    let input: String
+    let selectedModel: String
+    let isLoading: Bool
+
+    var canGenerate: Bool {
+        message == nil
+    }
+
+    var message: String? {
+        if isLoading {
+            return "整形中です"
+        }
+        if input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return "メモを入力すると整形できます"
+        }
+        if selectedModel.isEmpty {
+            return "Ollamaモデルを選択してください"
+        }
+        return nil
+    }
 }

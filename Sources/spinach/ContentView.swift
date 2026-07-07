@@ -94,6 +94,8 @@ final class AppState: ObservableObject {
 struct ContentView: View {
     @StateObject private var state = AppState()
     @State private var confirmingClearHistory = false
+    @State private var isHistoryVisible = true
+    @State private var isTemplateExpanded = true
 
     var body: some View {
         VStack(spacing: 0) {
@@ -107,11 +109,21 @@ struct ContentView: View {
                 .labelsHidden()
 
                 Button {
+                    isHistoryVisible.toggle()
+                } label: {
+                    Image(systemName: isHistoryVisible ? "sidebar.right" : "sidebar.squares.right")
+                }
+                .help(isHistoryVisible ? "履歴を隠す" : "履歴を表示")
+                .accessibilityLabel(isHistoryVisible ? "履歴を隠す" : "履歴を表示")
+                .disabled(state.tab.reportMode == nil)
+
+                Button {
                     state.showSettings = true
                 } label: {
                     Image(systemName: "gearshape")
                 }
                 .help("設定（プロンプト / Ollama 接続先）")
+                .accessibilityLabel("設定")
             }
             .padding([.horizontal, .top], Theme.Spacing.md)
 
@@ -145,8 +157,10 @@ struct ContentView: View {
             HSplitView {
                 outputPane
                     .frame(minWidth: 320)
-                historyPane
-                    .frame(minWidth: 180, idealWidth: 220, maxWidth: 300)
+                if isHistoryVisible {
+                    historyPane
+                        .frame(minWidth: 180, idealWidth: 220, maxWidth: 300)
+                }
             }
         }
     }
@@ -158,24 +172,19 @@ struct ContentView: View {
                 set: { state.inputs[state.mode] = $0 })
     }
 
+    private var generationActionStatus: GenerationActionStatus {
+        GenerationActionStatus(input: state.currentInput, selectedModel: state.selectedModel, isLoading: state.isLoading)
+    }
+
     private var inputPane: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.md) {
-            // 整形前に出力の型がわかるプレビュー
-            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                Text("出力の型")
-                    .font(Theme.Fonts.fieldLabel)
-                    .foregroundStyle(.secondary)
-                Text(state.mode.template)
-                    .font(Theme.Fonts.mono)
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .panelCard(padding: Theme.Spacing.sm)
+        let actionStatus = generationActionStatus
+        return VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+            templatePreview
 
             PlaceholderTextEditor(text: inputBinding,
                                   placeholder: "思いつくままに書いてください。整理しなくていいです",
                                   fontSize: 14)
+                .accessibilityLabel("整形前のメモ")
 
             HStack {
                 Button {
@@ -194,14 +203,64 @@ struct ContentView: View {
                 }
                 .controlSize(.large)
                 .buttonStyle(.borderedProminent)
-                .disabled(state.currentInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || state.isLoading)
+                .disabled(!actionStatus.canGenerate)
+                .help(actionStatus.message ?? "入力を整形します")
+                .keyboardShortcut(.return, modifiers: .command)
 
                 ModelPicker(selection: $state.selectedModel, models: state.models,
                             isLoading: state.isLoadingModels,
                             onRetry: { Task { await state.loadModels() } })
             }
+
+            if let message = actionStatus.message {
+                Label(message, systemImage: actionStatus.canGenerate ? "checkmark.circle" : "info.circle")
+                    .font(Theme.Fonts.captionSmall)
+                    .foregroundStyle(.secondary)
+            }
         }
         .padding(Theme.Spacing.md)
+    }
+
+    private var templatePreview: some View {
+        let hasInput = !state.currentInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+            HStack {
+                Label("出力の型", systemImage: "text.badge.checkmark")
+                    .font(Theme.Fonts.fieldLabel)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if hasInput {
+                    Button {
+                        withAnimation { isTemplateExpanded.toggle() }
+                    } label: {
+                        Image(systemName: isTemplateExpanded ? "chevron.up" : "chevron.down")
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .help(isTemplateExpanded ? "出力の型を折りたたむ" : "出力の型を表示")
+                    .accessibilityLabel(isTemplateExpanded ? "出力の型を折りたたむ" : "出力の型を表示")
+                }
+            }
+
+            if !hasInput || isTemplateExpanded {
+                Text(state.mode.template)
+                    .font(Theme.Fonts.mono)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if !hasInput {
+                    Text(state.mode.messyInputExample)
+                        .font(Theme.Fonts.captionSmall)
+                        .foregroundStyle(.tertiary)
+                }
+            } else {
+                Text(state.mode.templateSummary)
+                    .font(Theme.Fonts.captionSmall)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+        .panelCard(padding: Theme.Spacing.sm)
     }
 
     // MARK: - 中央: 出力
@@ -301,6 +360,7 @@ struct ContentView: View {
                 .foregroundStyle(.secondary)
                 .disabled(state.history.entries.isEmpty)
                 .help("履歴をすべて削除")
+                .accessibilityLabel("履歴をすべて削除")
             }
             .padding(.horizontal, Theme.Spacing.md)
             .padding(.top, Theme.Spacing.md)
